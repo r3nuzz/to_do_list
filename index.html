@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Taska — Todo App</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Special+Elite&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet"/>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #f5ede0;
+  --bg2:       #ede0cc;
+  --paper:     #faf4eb;
+  --paper2:    #f2e8d5;
+  --ink:       #2c1a0e;
+  --ink2:      #5c3d1e;
+  --muted:     #9c7a56;
+  --border:    #c4a882;
+  --accent:    #c0392b;
+  --accent2:   #d4853a;
+  --accent3:   #2e7d5e;
+  --stamp:     #8b1a1a;
+  --font-head: 'Playfair Display', serif;
+  --font-type: 'Special Elite', cursive;
+  --font-mono: 'Courier Prime', monospace;
+}
+
+html, body {
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-type);
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 28px, rgba(160,120,60,0.07) 28px, rgba(160,120,60,0.07) 29px),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 0;
+}
+
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(100,60,20,0.22) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ══ FLOATING STICKERS ══ */
+.sticker {
+  position: fixed;
+  pointer-events: none;
+  z-index: 0;
+  user-select: none;
+  filter: drop-shadow(2px 3px 4px rgba(0,0,0,0.18));
+  will-change: transform;
+  opacity: 0.82;
+  line-height: 1;
+}
+
+.sticker:nth-child(1)  { top: 6%;   left: 4%;   font-size: 2.4rem; animation: drift1  9s ease-in-out infinite; }
+.sticker:nth-child(2)  { top: 12%;  right: 6%;  font-size: 1.8rem; animation: drift2 11s ease-in-out infinite 1s; }
+.sticker:nth-child(3)  { top: 28%;  left: 2%;   font-size: 2rem;   animation: drift3 10s ease-in-out infinite 2s; }
+.sticker:nth-child(4)  { top: 45%;  right: 3%;  font-size: 2.6rem; animation: drift1 13s ease-in-out infinite 0.5s; }
+.sticker:nth-child(5)  { top: 62%;  left: 5%;   font-size: 1.6rem; animation: drift2  8s ease-in-out infinite 3s; }
+.sticker:nth-child(6)  { top: 78%;  right: 5%;  font-size: 2.2rem; animation: drift3 12s ease-in-out infinite 1.5s; }
+.sticker:nth-child(7)  { top: 88%;  left: 3%;   font-size: 1.9rem; animation: drift1 10s ease-in-out infinite 4s; }
+.sticker:nth-child(8)  { top: 3%;   left: 42%;  font-size: 1.5rem; animation: drift2 14s ease-in-out infinite 2.5s; }
+.sticker:nth-child(9)  { top: 52%;  left: 48%;  font-size: 2rem;   animation: drift3  9s ease-in-out infinite 0.8s; }
+.sticker:nth-child(10) { bottom:4%; left: 46%;  font-size: 1.7rem; animation: drift1 11s ease-in-out infinite 3.5s; }
+.sticker:nth-child(11) { top: 22%;  left: 46%;  font-size: 2.3rem; animation: drift2 10s ease-in-out infinite 5s; }
+.sticker:nth-child(12) { top: 70%;  left: 42%;  font-size: 1.6rem; animation: drift3 12s ease-in-out infinite 1.2s; }
+
+@keyframes drift1 {
+  0%,100% { transform: translateY(0px)   rotate(-3deg); }
+  33%      { transform: translateY(-14px) rotate(2deg); }
+  66%      { transform: translateY(8px)   rotate(-1deg); }
+}
+@keyframes drift2 {
+  0%,100% { transform: translateY(0px)   rotate(4deg); }
+  40%      { transform: translateY(-10px) rotate(-3deg) scale(1.06); }
+  70%      { transform: translateY(12px)  rotate(2deg); }
+}
+@keyframes drift3 {
+  0%,100% { transform: translateY(0px)   rotate(-1deg); }
+  25%      { transform: translateY(-18px) rotate(5deg) scale(0.95); }
+  75%      { transform: translateY(6px)   rotate(-4deg); }
+}
+
+/* ══ PAGES ══ */
+.page { display: none; min-height: 100vh; position: relative; z-index: 1; }
+.page.active { display: flex; }
+
+/* ══ AUTH ══ */
+#auth-page {
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  animation: fadeIn 0.6s ease;
+}
+
+.auth-card {
+  background: var(--paper);
+  border: 2px solid var(--border);
+  border-radius: 4px;
+  padding: 2.5rem 2.8rem;
+  width: 100%;
+  max-width: 420px;
+  position: relative;
+  box-shadow: 4px 4px 0 var(--border), 8px 8px 0 rgba(160,120,60,0.12), 0 20px 60px rgba(100,60,20,0.15);
+  animation: slideUp 0.5s ease;
+}
+
+.auth-card::before {
+  content: '';
+  position: absolute;
+  top: -10px; left: 50%;
+  transform: translateX(-50%) rotate(-1deg);
+  width: 80px; height: 22px;
+  background: rgba(212,133,58,0.55);
+  border-radius: 2px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+}
+
+.auth-card::after {
+  content: '';
+  position: absolute;
+  bottom: 0; right: 0;
+  width: 28px; height: 28px;
+  background: linear-gradient(225deg, var(--bg2) 50%, transparent 50%);
+  border-top-left-radius: 4px;
+}
+
+.auth-logo {
+  font-family: var(--font-head);
+  font-size: 2rem;
+  font-weight: 900;
+  font-style: italic;
+  color: var(--ink);
+  margin-bottom: 0.2rem;
+}
+.auth-logo span { color: var(--accent); }
+
+.auth-tagline {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-bottom: 1.8rem;
+  font-style: italic;
+  border-bottom: 1px dashed var(--border);
+  padding-bottom: 1.2rem;
+}
+
+.auth-tabs {
+  display: flex;
+  margin-bottom: 1.8rem;
+  border: 1.5px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.auth-tab {
+  flex: 1;
+  padding: 0.6rem;
+  border: none;
+  background: var(--paper2);
+  color: var(--muted);
+  font-family: var(--font-type);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.04em;
+}
+.auth-tab:first-child { border-right: 1.5px solid var(--border); }
+.auth-tab.active { background: var(--accent); color: #fff; }
+
+.auth-form { display: flex; flex-direction: column; gap: 1rem; }
+.auth-form.hidden { display: none; }
+
+.field label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 0.35rem;
+}
+
+.field input {
+  width: 100%;
+  background: #fffdf7;
+  border: 1.5px solid var(--border);
+  border-radius: 2px;
+  padding: 0.7rem 0.9rem;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-shadow: inset 0 1px 3px rgba(160,120,60,0.08);
+}
+.field input:focus {
+  border-color: var(--accent);
+  box-shadow: inset 0 1px 3px rgba(160,120,60,0.08), 0 0 0 3px rgba(192,57,43,0.1);
+}
+.field input::placeholder { color: #bba882; font-style: italic; }
+
+.btn-primary {
+  padding: 0.82rem;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 3px;
+  font-family: var(--font-type);
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-top: 0.4rem;
+  box-shadow: 3px 3px 0 var(--stamp);
+}
+.btn-primary:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--stamp); }
+.btn-primary:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 var(--stamp); }
+
+.auth-error {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--accent);
+  background: rgba(192,57,43,0.08);
+  border: 1.5px dashed rgba(192,57,43,0.4);
+  border-radius: 3px;
+  padding: 0.55rem 0.8rem;
+  display: none;
+  font-style: italic;
+}
+.auth-error.show { display: block; }
+
+/* ══ APP ══ */
+#app-page { flex-direction: column; animation: fadeIn 0.4s ease; }
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 2rem;
+  border-bottom: 2px solid var(--border);
+  background: rgba(250,244,235,0.9);
+  backdrop-filter: blur(8px);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.header-logo {
+  font-family: var(--font-head);
+  font-size: 1.5rem;
+  font-weight: 900;
+  font-style: italic;
+  color: var(--ink);
+}
+.header-logo span { color: var(--accent); }
+
+.header-right { display: flex; align-items: center; gap: 0.9rem; }
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--paper2);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem 0.35rem 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink2);
+}
+
+.avatar {
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+  font-family: var(--font-head);
+}
+
+.btn-logout {
+  background: transparent;
+  border: 1.5px solid var(--border);
+  color: var(--muted);
+  padding: 0.35rem 0.85rem;
+  border-radius: 3px;
+  font-family: var(--font-type);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-logout:hover { border-color: var(--accent); color: var(--accent); }
+
+.app-main {
+  flex: 1;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 4rem;
+}
+
+.app-greeting {
+  margin-bottom: 2rem;
+  padding-bottom: 1.4rem;
+  border-bottom: 1px dashed var(--border);
+}
+
+.app-greeting h1 {
+  font-family: var(--font-head);
+  font-size: clamp(1.7rem, 4vw, 2.5rem);
+  font-weight: 700;
+  font-style: italic;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.app-greeting h1 em { font-style: italic; color: var(--accent); }
+
+.app-greeting p {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 0.45rem;
+  font-style: italic;
+}
+
+.stats-row { display: flex; gap: 0.75rem; margin-bottom: 1.75rem; }
+
+.stat-pill {
+  background: var(--paper);
+  border: 1.5px solid var(--border);
+  border-radius: 3px;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  flex: 1;
+  box-shadow: 2px 2px 0 rgba(160,120,60,0.18);
+}
+
+.stat-num {
+  font-family: var(--font-head);
+  font-size: 1.7rem;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+}
+.stat-num.red   { color: var(--accent); }
+.stat-num.green { color: var(--accent3); }
+.stat-num.grey  { color: var(--muted); }
+
+.stat-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.progress-bar-wrap {
+  background: var(--paper2);
+  border-radius: 999px;
+  height: 6px;
+  margin-bottom: 1.75rem;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.progress-bar {
+  height: 100%;
+  background: repeating-linear-gradient(90deg, var(--accent3) 0px, var(--accent3) 8px, rgba(46,125,94,0.6) 8px, rgba(46,125,94,0.6) 10px);
+  border-radius: 999px;
+  transition: width 0.55s ease;
+}
+
+.add-row { display: flex; gap: 0.6rem; margin-bottom: 1.5rem; }
+
+.add-input {
+  flex: 1;
+  background: #fffdf7;
+  border: 1.5px solid var(--border);
+  border-radius: 2px;
+  padding: 0.82rem 1rem;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-shadow: inset 0 1px 3px rgba(160,120,60,0.07), 2px 2px 0 rgba(160,120,60,0.12);
+}
+.add-input:focus {
+  border-color: var(--accent);
+  box-shadow: inset 0 1px 3px rgba(160,120,60,0.07), 0 0 0 3px rgba(192,57,43,0.1);
+}
+.add-input::placeholder { color: #bba882; font-style: italic; }
+
+.btn-add {
+  background: var(--ink);
+  border: none;
+  border-radius: 3px;
+  width: 48px; height: 48px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: 1.5rem;
+  color: var(--paper);
+  font-family: var(--font-head);
+  transition: all 0.2s;
+  flex-shrink: 0;
+  box-shadow: 3px 3px 0 rgba(44,26,14,0.4);
+}
+.btn-add:hover { background: var(--accent); transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--stamp); }
+.btn-add:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 rgba(44,26,14,0.4); }
+
+.filters {
+  display: flex;
+  margin-bottom: 1.25rem;
+  border: 1.5px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+  width: fit-content;
+}
+
+.filter-btn {
+  padding: 0.38rem 0.9rem;
+  border: none;
+  border-right: 1.5px solid var(--border);
+  background: var(--paper2);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.filter-btn:last-child { border-right: none; }
+.filter-btn.active { background: var(--ink); color: var(--paper); }
+.filter-btn:not(.active):hover { background: var(--border); color: var(--ink); }
+
+.section-rule { border: none; border-top: 1px dashed var(--border); margin: 1.2rem 0; opacity: 0.7; }
+
+.todo-list { display: flex; flex-direction: column; gap: 0.55rem; }
+
+.todo-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  background: var(--paper);
+  border: 1.5px solid var(--border);
+  border-radius: 2px;
+  padding: 0.85rem 1rem;
+  transition: all 0.22s ease;
+  animation: itemIn 0.3s ease;
+  position: relative;
+  box-shadow: 2px 2px 0 rgba(160,120,60,0.14);
+}
+.todo-item:hover { border-color: var(--ink2); transform: translate(-2px,-2px); box-shadow: 4px 4px 0 rgba(160,120,60,0.22); }
+.todo-item.completed { background: var(--paper2); opacity: 0.65; }
+.todo-item.completed .todo-text { text-decoration: line-through; color: var(--muted); }
+
+.todo-item::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 4px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.2s;
+  border-radius: 2px 0 0 2px;
+}
+.todo-item:not(.completed):hover::before { opacity: 1; }
+
+.todo-check {
+  width: 20px; height: 20px;
+  border-radius: 2px;
+  border: 1.5px solid var(--border);
+  background: #fffdf7;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+}
+.todo-check:hover { border-color: var(--accent); }
+.todo-check:checked { background: var(--accent3); border-color: var(--accent3); }
+.todo-check:checked::after { content: '✓'; position: absolute; color: #fff; font-size: 0.72rem; font-weight: 700; font-family: var(--font-mono); }
+
+.todo-text { flex: 1; font-family: var(--font-mono); font-size: 0.9rem; min-width: 0; word-break: break-word; color: var(--ink); line-height: 1.4; }
+.todo-time { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted); flex-shrink: 0; font-style: italic; }
+
+.btn-delete {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+  width: 28px; height: 28px;
+  border-radius: 3px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+  opacity: 0;
+  font-family: var(--font-mono);
+}
+.todo-item:hover .btn-delete { opacity: 1; }
+.btn-delete:hover { background: rgba(192,57,43,0.1); color: var(--accent); }
+
+.empty-state { text-align: center; padding: 3.5rem 1rem; display: none; }
+.empty-state.show { display: block; }
+.empty-icon { font-size: 2.8rem; margin-bottom: 1rem; display: block; animation: drift2 4s ease-in-out infinite; }
+.empty-state h3 { font-family: var(--font-head); font-size: 1.2rem; font-style: italic; font-weight: 700; color: var(--ink2); margin-bottom: 0.4rem; }
+.empty-state p  { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); font-style: italic; }
+
+@keyframes fadeIn  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes itemIn  { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+@media (max-width: 480px) {
+  .app-header { padding: 0.9rem 1rem; }
+  .stats-row { gap: 0.5rem; }
+  .stat-num { font-size: 1.3rem; }
+  .sticker { font-size: 1.4rem !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- FLOATING STICKERS -->
+<div class="sticker">🌸</div>
+<div class="sticker">✉️</div>
+<div class="sticker">📌</div>
+<div class="sticker">🕰️</div>
+<div class="sticker">🌿</div>
+<div class="sticker">📜</div>
+<div class="sticker">🍂</div>
+<div class="sticker">🖋️</div>
+<div class="sticker">🌻</div>
+<div class="sticker">🗝️</div>
+<div class="sticker">🎀</div>
+<div class="sticker">🍵</div>
+
+<!-- AUTH PAGE -->
+<div id="auth-page" class="page active">
+  <div class="auth-card">
+    <div class="auth-logo">Task<span>a</span></div>
+    <div class="auth-tagline">— a quiet place for your daily work —</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchTab('login')">Sign In</button>
+      <button class="auth-tab" onclick="switchTab('signup')">Sign Up</button>
+    </div>
+    <form class="auth-form" id="login-form" onsubmit="handleLogin(event)">
+      <div class="auth-error" id="login-error"></div>
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="you@example.com" required/>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="••••••••" required/>
+      </div>
+      <button type="submit" class="btn-primary">Sign In →</button>
+    </form>
+    <form class="auth-form hidden" id="signup-form" onsubmit="handleSignup(event)">
+      <div class="auth-error" id="signup-error"></div>
+      <div class="field">
+        <label>Name</label>
+        <input type="text" id="signup-name" placeholder="Your name" required/>
+      </div>
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="signup-email" placeholder="you@example.com" required/>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="signup-password" placeholder="Min 6 characters" required minlength="6"/>
+      </div>
+      <button type="submit" class="btn-primary">Create Account →</button>
+    </form>
+  </div>
+</div>
+
+<!-- APP PAGE -->
+<div id="app-page" class="page">
+  <header class="app-header">
+    <div class="header-logo">Task<span>a</span></div>
+    <div class="header-right">
+      <div class="user-chip">
+        <div class="avatar" id="user-avatar">?</div>
+        <span id="user-name-display">User</span>
+      </div>
+      <button class="btn-logout" onclick="handleLogout()">Sign out</button>
+    </div>
+  </header>
+  <main class="app-main">
+    <div class="app-greeting">
+      <h1 id="greeting-text">Good morning, <em id="greeting-name">there</em> 👋</h1>
+      <p id="greeting-sub">Here's what's on your plate today.</p>
+    </div>
+    <div class="stats-row">
+      <div class="stat-pill"><div class="stat-num red"   id="stat-total">0</div><div class="stat-label">Total</div></div>
+      <div class="stat-pill"><div class="stat-num green" id="stat-done">0</div><div class="stat-label">Done</div></div>
+      <div class="stat-pill"><div class="stat-num grey"  id="stat-left">0</div><div class="stat-label">Left</div></div>
+    </div>
+    <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar" style="width:0%"></div></div>
+    <div class="add-row">
+      <input class="add-input" id="todo-input" placeholder="Write your next task here…" onkeydown="handleAddKey(event)"/>
+      <button class="btn-add" onclick="addTodo()">+</button>
+    </div>
+    <div class="filters">
+      <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+      <button class="filter-btn" onclick="setFilter('active',this)">Active</button>
+      <button class="filter-btn" onclick="setFilter('done',this)">Done</button>
+    </div>
+    <hr class="section-rule"/>
+    <div class="empty-state" id="empty-state">
+      <span class="empty-icon">📋</span>
+      <h3>All clear!</h3>
+      <p>Write a task above to begin your day.</p>
+    </div>
+    <div class="todo-list" id="todo-list"></div>
+  </main>
+</div>
+
+<script>
+const DB = {
+  getUsers:    ()      => JSON.parse(localStorage.getItem('taska_users') || '{}'),
+  saveUsers:   (u)     => localStorage.setItem('taska_users', JSON.stringify(u)),
+  getSession:  ()      => JSON.parse(localStorage.getItem('taska_session') || 'null'),
+  saveSession: (s)     => localStorage.setItem('taska_session', JSON.stringify(s)),
+  clearSession:()      => localStorage.removeItem('taska_session'),
+  getTodos:    (email) => JSON.parse(localStorage.getItem('taska_todos_'+email) || '[]'),
+  saveTodos:   (email,todos) => localStorage.setItem('taska_todos_'+email, JSON.stringify(todos)),
+};
+
+let currentUser=null, todos=[], filter='all';
+
+(function init(){
+  const s=DB.getSession();
+  if(s){currentUser=s;todos=DB.getTodos(s.email);showApp();}
+})();
+
+function switchTab(tab){
+  document.querySelectorAll('.auth-tab').forEach((t,i)=>t.classList.toggle('active',(tab==='login'?0:1)===i));
+  document.querySelectorAll('.auth-form').forEach(f=>f.classList.add('hidden'));
+  document.getElementById(tab+'-form').classList.remove('hidden');
+}
+
+function showError(id,msg){
+  const el=document.getElementById(id);
+  el.textContent=msg;el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),3500);
+}
+
+function handleSignup(e){
+  e.preventDefault();
+  const name=document.getElementById('signup-name').value.trim();
+  const email=document.getElementById('signup-email').value.trim().toLowerCase();
+  const pass=document.getElementById('signup-password').value;
+  const users=DB.getUsers();
+  if(users[email])return showError('signup-error','An account with this email already exists.');
+  users[email]={name,email,password:pass};
+  DB.saveUsers(users);
+  currentUser={name,email};DB.saveSession(currentUser);todos=[];showApp();
+}
+
+function handleLogin(e){
+  e.preventDefault();
+  const email=document.getElementById('login-email').value.trim().toLowerCase();
+  const pass=document.getElementById('login-password').value;
+  const user=DB.getUsers()[email];
+  if(!user||user.password!==pass)return showError('login-error','Invalid email or password.');
+  currentUser={name:user.name,email:user.email};
+  DB.saveSession(currentUser);todos=DB.getTodos(currentUser.email);showApp();
+}
+
+function handleLogout(){
+  DB.clearSession();currentUser=null;todos=[];filter='all';
+  document.getElementById('app-page').classList.remove('active');
+  document.getElementById('auth-page').classList.add('active');
+  document.getElementById('login-email').value='';
+  document.getElementById('login-password').value='';
+  switchTab('login');
+}
+
+function showApp(){
+  document.getElementById('auth-page').classList.remove('active');
+  document.getElementById('app-page').classList.add('active');
+  const h=new Date().getHours();
+  const greet=h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+  const first=currentUser.name.split(' ')[0];
+  document.getElementById('greeting-text').innerHTML=greet+', <em>'+first+'</em> 👋';
+  document.getElementById('user-avatar').textContent=first[0].toUpperCase();
+  document.getElementById('user-name-display').textContent=currentUser.name;
+  renderTodos();
+}
+
+function addTodo(){
+  const inp=document.getElementById('todo-input');
+  const text=inp.value.trim();
+  if(!text)return;
+  todos.unshift({id:Date.now(),text,done:false,createdAt:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})});
+  DB.saveTodos(currentUser.email,todos);inp.value='';renderTodos();
+}
+
+function handleAddKey(e){if(e.key==='Enter')addTodo();}
+
+function toggleTodo(id){
+  todos=todos.map(t=>t.id===id?{...t,done:!t.done}:t);
+  DB.saveTodos(currentUser.email,todos);renderTodos();
+}
+
+function deleteTodo(id){
+  todos=todos.filter(t=>t.id!==id);
+  DB.saveTodos(currentUser.email,todos);renderTodos();
+}
+
+function setFilter(f,btn){
+  filter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');renderTodos();
+}
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function renderTodos(){
+  const total=todos.length,done=todos.filter(t=>t.done).length,left=total-done;
+  document.getElementById('stat-total').textContent=total;
+  document.getElementById('stat-done').textContent=done;
+  document.getElementById('stat-left').textContent=left;
+  document.getElementById('progress-bar').style.width=(total===0?0:Math.round(done/total*100))+'%';
+  document.getElementById('greeting-sub').textContent=total===0
+    ?'A blank page — the best kind of start.'
+    :left===0?'All '+total+' tasks complete. Splendid work! 🎉'
+    :left+' task'+(left>1?'s':'')+' remaining — you\'ve got this.';
+
+  const filtered=todos.filter(t=>filter==='active'?!t.done:filter==='done'?t.done:true);
+  const list=document.getElementById('todo-list');
+  const empty=document.getElementById('empty-state');
+
+  if(!filtered.length){
+    list.innerHTML='';empty.classList.add('show');
+    const icons={done:'✨',active:'📋',all:'📋'};
+    const heads={done:'Nothing completed yet',active:'All done!',all:'All clear!'};
+    const subs={done:'Start checking things off!',active:'No active tasks left.',all:'Write a task above to begin your day.'};
+    empty.querySelector('.empty-icon').textContent=icons[filter];
+    empty.querySelector('h3').textContent=heads[filter];
+    empty.querySelector('p').textContent=subs[filter];
+    return;
+  }
+  empty.classList.remove('show');
+  list.innerHTML=filtered.map(t=>`
+    <div class="todo-item ${t.done?'completed':''}">
+      <input type="checkbox" class="todo-check" ${t.done?'checked':''} onchange="toggleTodo(${t.id})"/>
+      <span class="todo-text">${esc(t.text)}</span>
+      <span class="todo-time">${t.createdAt}</span>
+      <button class="btn-delete" onclick="deleteTodo(${t.id})" title="Delete">✕</button>
+    </div>
+  `).join('');
+}
+</script>
+</body>
+</html>
